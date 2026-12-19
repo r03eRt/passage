@@ -43,11 +43,10 @@ the query string and fragment through `window.location.search` and
 
 ## Quick start
 
-Install the module with a GitHub account that has access to the private
-repository and SSH configured.
+Install the module directly from GitHub.
 
 ```sh
-npm install git+ssh://git@github.com/r03eRt/passage.git
+npm install git+https://github.com/r03eRt/passage.git
 ```
 
 Add `<main></main>` to your page and run the code below once the element exists.
