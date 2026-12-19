@@ -1,68 +1,136 @@
-# passage
+<h1 align="center">passage</h1>
+<p align="center"><strong>Router de navegador para transiciones entre vistas</strong></p>
+<p align="center">
+  <a href="#cómo-funciona">Flujo de navegación</a> ·
+  <a href="#inicio-rápido">Inicio rápido</a> ·
+  <a href="#referencia">Referencia</a> ·
+  <a href="examples/index.html">Ejemplo</a>
+</p>
 
-Router de navegador para aplicaciones que preparan o animan una vista en varias
-etapas. Cada navegación entrega los segmentos de la ruta a una cadena de
-controladores. Un controlador llama a `next()` cuando puede empezar el siguiente.
+Passage coordina lo que ocurre cuando cambia la URL. Convierte la ruta en un
+array de segmentos y los entrega a una cadena de controladores. Cada
+controlador decide cuándo pasar al siguiente con `next()`, por ejemplo, después
+de cargar datos o de terminar una animación.
 
-## Instalación
+## Cómo funciona
 
-Con acceso al repositorio privado y GitHub configurado para SSH:
+```mermaid
+flowchart TD
+    init["Inicio · init() o redirect()"] --> replace["Sustituye la entrada actual"]
+    click["Enlace interno o go()"] --> push["Añade una entrada al historial"]
+    back["Atrás o adelante"] --> read["Lee la URL actual"]
+    replace --> route["/galeria/retratos?orden=fecha#fotos<br/>→ [galeria, retratos]"]
+    push --> route
+    read --> route
+    route --> prepare["1 · Preparar la vista"]
+    prepare -->|"next()"| show["2 · Mostrar la vista"]
+    show -->|"next()"| title["3 · Actualizar el título"]
+
+    classDef trigger fill:#123344,color:#f1fbff,stroke:#39a6b0,stroke-width:2px
+    classDef history fill:#e7f6f7,color:#103a40,stroke:#35929b
+    classDef routeCard fill:#443368,color:#ffffff,stroke:#ac91e0,stroke-width:2px
+    classDef controller fill:#fff0d6,color:#512e11,stroke:#c8873b
+    class init,click,back trigger
+    class replace,push,read history
+    class route routeCard
+    class prepare,show,title controller
+```
+
+La consulta `?orden=fecha` y el fragmento `#fotos` se conservan en la URL. Los
+controladores reciben los segmentos de la ruta, en este caso
+`["galeria", "retratos"]`. Pueden leer la consulta y el fragmento con
+`window.location.search` y `window.location.hash`.
+
+## Inicio rápido
+
+Instala el módulo con una cuenta que tenga acceso al repositorio privado y GitHub
+configurado para SSH.
 
 ```sh
 npm install git+ssh://git@github.com/r03eRt/passage.git
 ```
 
-El paquete es un módulo ES para navegadores modernos. En una web sin bundler se
-puede importar directamente `src/passage.js` desde un script de tipo `module`.
+Añade un contenedor `<main></main>` a tu página y ejecuta este código después de
+que exista el contenedor. Cambia la ruta con `router.go()` o usa un enlace como
+`<a href="/galeria/retratos">Retratos</a>`.
 
 ```js
-import Passage from 'passage';
+import Passage from "passage";
 
+const main = document.querySelector("main");
 const router = new Passage({
-  controllers: [
-    (segments, next) => {
-      console.log('Preparando', segments);
-      next();
-    },
-    (segments) => {
-      document.querySelector('main').textContent = segments.filter(Boolean).join(' / ');
-    }
-  ],
-  titleBase: 'Mi web',
-  titleSeparator: '·'
+  titleBase: "Mi galería",
+  titleSeparator: "·",
+  controllers: [prepararVista, mostrarVista, actualizarTitulo]
 });
 
+async function prepararVista(_segmentos, next) {
+  const salida = main.animate([{ opacity: 1 }, { opacity: 0.3 }], { duration: 150 });
+  await salida.finished;
+  next();
+}
+
+function mostrarVista(segmentos, next) {
+  main.textContent = segmentos.filter(Boolean).join(" / ") || "Inicio";
+  next();
+}
+
+function actualizarTitulo() {
+  router.title(main.textContent);
+}
+
 router.init();
-router.go('/galeria/retratos?orden=fecha');
-router.title('Retratos');
+// router.go("/galeria/retratos?orden=fecha#fotos");
 ```
 
-## Navegación
+Cada controlador decide cuándo avanzar invocando su propia función `next()`,
+incluso después de una operación asíncrona. Una llamada repetida solo cuenta
+una vez. Una continuación pendiente caduca al empezar otra ruta o al destruir
+la instancia.
 
-| Método | Efecto |
+Si sirves el proyecto directamente por HTTP, puedes usar un `<script type="module">`
+e importar `Passage` desde `./src/passage.js` ajustando la ruta al HTML. Para
+probarlo desde un clon, ejecuta `python3 -m http.server 8000` en la raíz y abre
+[el ejemplo local](http://localhost:8000/examples/index.html).
+
+## Referencia
+
+### Métodos
+
+| Método | Cuándo usarlo |
 | --- | --- |
-| `init(path?)` | Procesa la URL actual o la ruta indicada y actualiza la entrada actual. |
-| `go(path)` | Añade una entrada al historial y ejecuta los controladores. |
-| `redirect(path)` | Sustituye la entrada actual y ejecuta los controladores. |
-| `replace(path)` | Actualiza la URL de la entrada actual. |
-| `title(text)` | Actualiza el título del documento. |
+| `init(path?)` | Arranca el router con la URL actual o con la ruta indicada. Sustituye la entrada actual del historial. |
+| `go(path)` | Navega a una ruta, añade una entrada al historial y ejecuta los controladores. |
+| `redirect(path)` | Navega a una ruta, sustituye la entrada actual y ejecuta los controladores. |
+| `replace(path)` | Actualiza únicamente la URL de la entrada actual. |
+| `title(text)` | Compone el título del documento con el prefijo, el separador y el texto. |
 | `destroy()` | Retira los listeners y cancela las continuaciones pendientes. |
 
-`controllers` admite una función o un array de funciones. Los controladores
-reciben el array de segmentos y `next`. La raíz se representa como `['']`.
-La query y el fragmento permanecen en la URL. Cada llamada a `next` solo surte
-efecto una vez y las continuaciones pendientes caducan al empezar otra ruta.
+### Opciones
 
-`base` permite alojar la aplicación en un subdirectorio. `context` define
-el valor de `this` en los controladores. El router responde a atrás y adelante,
-e intercepta enlaces internos en su base. Usa `clicks: false` para dejar todos los
-clics al navegador. `allowNavigation: false` pausa la navegación gestionada por
-la instancia y se puede cambiar durante una transición.
+| Opción | Valor inicial | Efecto |
+| --- | --- | --- |
+| `controllers` | Obligatoria | Función o array de funciones que reciben `(segmentos, next)`. En la raíz reciben `[""]`. |
+| `base` | `""` | Ruta base de la aplicación. Con `base: "/app"`, `go("/galeria")` navega a `/app/galeria` y entrega `["galeria"]`. |
+| `clicks` | `true` | Captura clics principales en enlaces del mismo origen dentro de la base. Usa `false` para dejar los clics al navegador. |
+| `context` | `window` | Valor de `this` en controladores declarados con `function`. |
+| `allowNavigation` | `true` | Con `false`, pausa la navegación gestionada por la instancia. Se puede cambiar en `router.allowNavigation`. |
+| `titleBase` | `""` | Prefijo del título del documento. |
+| `titleSeparator` | `""` | Texto entre el prefijo y el título de la vista. |
+
+Los enlaces externos, las descargas, los enlaces con `target` y los saltos a
+anclas de la página conservan el comportamiento del navegador. La navegación
+por URL usa el History API. Para que las rutas internas se puedan abrir o
+recargar directamente, configura el servidor para entregar la página de entrada
+de la aplicación en esas rutas.
 
 ## Desarrollo
 
-Ejecuta `npm test` con Node.js 22 o posterior. Sirve la carpeta por HTTP para
-probar [el ejemplo de navegador](examples/index.html).
+```sh
+npm test
+```
+
+Las pruebas se ejecutan con Node.js 22 o posterior.
 
 ## Licencia
 
