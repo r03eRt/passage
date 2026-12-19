@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Passage</title>
+<nav aria-label="Ejemplo de navegación">
+  <a href="./">Inicio</a>
+  <a href="./galeria/retratos">Retratos</a>
+  <a href="./contacto">Contacto</a>
+</nav>
+<main aria-live="polite"></main>
+<script type="module">
+  import Passage from '../src/passage.js';
+
+  const directory = new URL('./', import.meta.url);
+  for (const link of document.querySelectorAll('nav a')) {
+    link.href = new URL(link.getAttribute('href'), directory);
+  }
+  const output = document.querySelector('main');
+  const router = new Passage({
+    base: directory.pathname,
+    controllers: [showRoute, updateTitle],
+    titleBase: 'Passage',
+    titleSeparator: '·'
+  });
+
+  function showRoute(segments, next) {
+    output.textContent = segments[0] ? segments.join(' / ') : 'Inicio';
+    next();
+  }
+
+  function updateTitle() {
+    router.title(output.textContent);
+  }
+
+  router.init();
+</script>
+</html>
