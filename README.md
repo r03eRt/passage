@@ -1,30 +1,30 @@
 <h1 align="center">passage</h1>
-<p align="center"><strong>Router de navegador para transiciones entre vistas</strong></p>
+<p align="center"><strong>A browser router for view transitions</strong></p>
 <p align="center">
-  <a href="#cómo-funciona">Flujo de navegación</a> ·
-  <a href="#inicio-rápido">Inicio rápido</a> ·
-  <a href="#referencia">Referencia</a> ·
-  <a href="examples/index.html">Ejemplo</a>
+  <a href="#how-it-works">Navigation flow</a> ·
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#reference">API reference</a> ·
+  <a href="examples/index.html">Example</a>
 </p>
 
-Passage coordina lo que ocurre cuando cambia la URL. Convierte la ruta en un
-array de segmentos y los entrega a una cadena de controladores. Cada
-controlador decide cuándo pasar al siguiente con `next()`, por ejemplo, después
-de cargar datos o de terminar una animación.
+Passage coordinates what happens when the URL changes. It splits the path into
+segments and passes them to a chain of controllers. Each controller calls
+`next()` when it is ready to hand off, for example after loading data or
+finishing an animation.
 
-## Cómo funciona
+## How it works
 
 ```mermaid
 flowchart TD
-    init["Inicio · init() o redirect()"] --> replace["Sustituye la entrada actual"]
-    click["Enlace interno o go()"] --> push["Añade una entrada al historial"]
-    back["Atrás o adelante"] --> read["Lee la URL actual"]
-    replace --> route["/galeria/retratos?orden=fecha#fotos<br/>→ [galeria, retratos]"]
+    init["Start · init() or redirect()"] --> replace["Replace the current entry"]
+    click["Internal link or go()"] --> push["Add a history entry"]
+    back["Back or forward"] --> read["Read the current URL"]
+    replace --> route["/gallery/portraits?sort=date#photos<br/>→ [gallery, portraits]"]
     push --> route
     read --> route
-    route --> prepare["1 · Preparar la vista"]
-    prepare -->|"next()"| show["2 · Mostrar la vista"]
-    show -->|"next()"| title["3 · Actualizar el título"]
+    route --> prepare["1 · Prepare the view"]
+    prepare -->|"next()"| show["2 · Show the view"]
+    show -->|"next()"| title["3 · Update the title"]
 
     classDef trigger fill:#123344,color:#f1fbff,stroke:#39a6b0,stroke-width:2px
     classDef history fill:#e7f6f7,color:#103a40,stroke:#35929b
@@ -36,103 +36,101 @@ flowchart TD
     class prepare,show,title controller
 ```
 
-La consulta `?orden=fecha` y el fragmento `#fotos` se conservan en la URL. Los
-controladores reciben los segmentos de la ruta, en este caso
-`["galeria", "retratos"]`. Pueden leer la consulta y el fragmento con
-`window.location.search` y `window.location.hash`.
+The query string `?sort=date` and fragment `#photos` stay in the URL. The
+controllers receive the path segments `["gallery", "portraits"]` and can read
+the query string and fragment through `window.location.search` and
+`window.location.hash`.
 
-## Inicio rápido
+## Quick start
 
-Instala el módulo con una cuenta que tenga acceso al repositorio privado y GitHub
-configurado para SSH.
+Install the module with a GitHub account that has access to the private
+repository and SSH configured.
 
 ```sh
 npm install git+ssh://git@github.com/r03eRt/passage.git
 ```
 
-Añade un contenedor `<main></main>` a tu página y ejecuta este código después de
-que exista el contenedor. Cambia la ruta con `router.go()` o usa un enlace como
-`<a href="/galeria/retratos">Retratos</a>`.
+Add `<main></main>` to your page and run the code below once the element exists.
+To navigate, call `router.go()` or use a link such as
+`<a href="/gallery/portraits">Portraits</a>`.
 
 ```js
 import Passage from "passage";
 
 const main = document.querySelector("main");
 const router = new Passage({
-  titleBase: "Mi galería",
+  titleBase: "My gallery",
   titleSeparator: "·",
-  controllers: [prepararVista, mostrarVista, actualizarTitulo]
+  controllers: [prepareView, showView, updateTitle]
 });
 
-async function prepararVista(_segmentos, next) {
-  const salida = main.animate([{ opacity: 1 }, { opacity: 0.3 }], { duration: 150 });
-  await salida.finished;
+async function prepareView(_segments, next) {
+  const fade = main.animate([{ opacity: 1 }, { opacity: 0.3 }], { duration: 150 });
+  await fade.finished;
   next();
 }
 
-function mostrarVista(segmentos, next) {
-  main.textContent = segmentos.filter(Boolean).join(" / ") || "Inicio";
+function showView(segments, next) {
+  main.textContent = segments.filter(Boolean).join(" / ") || "Home";
   next();
 }
 
-function actualizarTitulo() {
+function updateTitle() {
   router.title(main.textContent);
 }
 
 router.init();
-// router.go("/galeria/retratos?orden=fecha#fotos");
+// router.go("/gallery/portraits?sort=date#photos");
 ```
 
-Cada controlador decide cuándo avanzar invocando su propia función `next()`,
-incluso después de una operación asíncrona. Una llamada repetida solo cuenta
-una vez. Una continuación pendiente caduca al empezar otra ruta o al destruir
-la instancia.
+Each controller advances the chain by calling its own `next()`, including
+after an asynchronous operation. Only the first call takes effect. A pending
+continuation expires when another route starts or the instance is destroyed.
 
-Si sirves el proyecto directamente por HTTP, puedes usar un `<script type="module">`
-e importar `Passage` desde `./src/passage.js` ajustando la ruta al HTML. Para
-probarlo desde un clon, ejecuta `python3 -m http.server 8000` en la raíz y abre
-[el ejemplo local](http://localhost:8000/examples/index.html).
+If you serve the project directly over HTTP, use a `<script type="module">` and
+import `Passage` from `./src/passage.js`, adjusting the path relative to your
+HTML file. To try it from a clone, run `python3 -m http.server 8000` from the
+repository root and open [the local example](http://localhost:8000/examples/index.html).
 
-## Referencia
+## Reference
 
-### Métodos
+### Methods
 
-| Método | Cuándo usarlo |
+| Method | When to use it |
 | --- | --- |
-| `init(path?)` | Arranca el router con la URL actual o con la ruta indicada. Sustituye la entrada actual del historial. |
-| `go(path)` | Navega a una ruta, añade una entrada al historial y ejecuta los controladores. |
-| `redirect(path)` | Navega a una ruta, sustituye la entrada actual y ejecuta los controladores. |
-| `replace(path)` | Actualiza únicamente la URL de la entrada actual. |
-| `title(text)` | Compone el título del documento con el prefijo, el separador y el texto. |
-| `destroy()` | Retira los listeners y cancela las continuaciones pendientes. |
+| `init(path?)` | Start the router with the current URL or a supplied path. Replaces the current history entry. |
+| `go(path)` | Navigate to a path, add a history entry, and run the controllers. |
+| `redirect(path)` | Navigate to a path, replace the current entry, and run the controllers. |
+| `replace(path)` | Update only the URL of the current history entry. |
+| `title(text)` | Set the document title using the prefix, separator, and text. |
+| `destroy()` | Remove event listeners and cancel pending continuations. |
 
-### Opciones
+### Options
 
-| Opción | Valor inicial | Efecto |
+| Option | Default | Effect |
 | --- | --- | --- |
-| `controllers` | Obligatoria | Función o array de funciones que reciben `(segmentos, next)`. En la raíz reciben `[""]`. |
-| `base` | `""` | Ruta base de la aplicación. Con `base: "/app"`, `go("/galeria")` navega a `/app/galeria` y entrega `["galeria"]`. |
-| `clicks` | `true` | Captura clics principales en enlaces del mismo origen dentro de la base. Usa `false` para dejar los clics al navegador. |
-| `context` | `window` | Valor de `this` en controladores declarados con `function`. |
-| `allowNavigation` | `true` | Con `false`, pausa la navegación gestionada por la instancia. Se puede cambiar en `router.allowNavigation`. |
-| `titleBase` | `""` | Prefijo del título del documento. |
-| `titleSeparator` | `""` | Texto entre el prefijo y el título de la vista. |
+| `controllers` | Required | A function or array of functions that receive `(segments, next)`. At the root, `segments` is `[""]`. |
+| `base` | `""` | Application base path. With `base: "/app"`, `go("/gallery")` navigates to `/app/gallery` and passes `["gallery"]` to the controllers. |
+| `clicks` | `true` | Intercept primary clicks on same-origin links within the base path. Set to `false` to let the browser handle all clicks. |
+| `context` | `window` | The value of `this` in controllers declared with `function`. |
+| `allowNavigation` | `true` | Set `router.allowNavigation` to `false` to pause navigation handled by the instance. |
+| `titleBase` | `""` | Document title prefix. |
+| `titleSeparator` | `""` | Text between the prefix and the view title. |
 
-Los enlaces externos, las descargas, los enlaces con `target` y los saltos a
-anclas de la página conservan el comportamiento del navegador. La navegación
-por URL usa el History API. Para que las rutas internas se puedan abrir o
-recargar directamente, configura el servidor para entregar la página de entrada
-de la aplicación en esas rutas.
+External links, downloads, links with a `target`, and in-page anchor links
+keep their default browser behavior. Passage uses the History API. To support
+opening or reloading an internal route directly, configure your server to
+serve the application entry page for those paths.
 
-## Desarrollo
+## Development
 
 ```sh
 npm test
 ```
 
-Las pruebas se ejecutan con Node.js 22 o posterior.
+The tests use Node.js 22 or later.
 
-## Licencia
+## License
 
-Copyright © 2026 Roberto Morgado Luengo. Todos los derechos reservados.
-Consulta [LICENSE](LICENSE).
+Copyright © 2026 Roberto Morgado Luengo. All rights reserved.
+See [LICENSE](LICENSE).

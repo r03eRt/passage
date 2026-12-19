@@ -147,6 +147,6 @@ test('accepts a single controller, supports clicks opt-out and formats titles', 
   }, browser);
 
   assert.equal(click(browser, '/other'), false);
-  router.title('Inicio');
-  assert.equal(browser.document.title, 'Passage · Inicio');
+  router.title('Home');
+  assert.equal(browser.document.title, 'Passage · Home');
 });

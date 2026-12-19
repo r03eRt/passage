@@ -2,7 +2,7 @@
   "name": "passage",
   "version": "1.0.0",
   "private": true,
-  "description": "Router de navegador con una cadena de controladores por navegación.",
+  "description": "Browser router with a chain of controllers for each navigation.",
   "type": "module",
   "exports": "./src/passage.js",
   "files": ["src", "LICENSE"],

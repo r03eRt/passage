@@ -18,10 +18,10 @@ export default class Passage {
   } = {}, browser = globalThis.window) {
     const chain = Array.isArray(controllers) ? [...controllers] : [controllers];
     if (!chain.length || chain.some(controller => typeof controller !== 'function')) {
-      throw new TypeError('Passage requiere uno o más controladores.');
+      throw new TypeError('Passage requires one or more controllers.');
     }
     if (!browser?.document || !browser?.history) {
-      throw new TypeError('Passage requiere una ventana de navegador.');
+      throw new TypeError('Passage requires a browser window.');
     }
 
     this.#window = browser;
@@ -81,14 +81,14 @@ export default class Passage {
 
   #navigate(path, historyMethod, dispatch) {
     if (!this.#canNavigate()) return;
-    if (typeof path !== 'string') throw new TypeError('La ruta debe ser una cadena.');
+    if (typeof path !== 'string') throw new TypeError('The path must be a string.');
 
     const { history, location } = this.#window;
     const input = path.trim();
     const isAbsolute = /^(?:[a-z][a-z\d+.-]*:|\/)/i.test(input);
     const url = new URL(isAbsolute ? input : '/' + input, location.origin);
     if (url.origin !== location.origin || url.protocol !== location.protocol) {
-      throw new TypeError('La ruta debe pertenecer al mismo origen.');
+      throw new TypeError('The path must be on the same origin.');
     }
 
     const pathname = normalizePath(url.pathname);
