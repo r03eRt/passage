@@ -150,3 +150,34 @@ test('accepts a single controller, supports clicks opt-out and formats titles', 
   router.title('Home');
   assert.equal(browser.document.title, 'Passage · Home');
 });
+
+test('a silent replacement keeps the current chain, while a new route cancels it', () => {
+  const browser = browserAt();
+  const routes = [];
+  let resumeFirst;
+  const router = new Passage({
+    controllers: [
+      ([route], next) => {
+        if (route === 'first') {
+          resumeFirst = next;
+        } else if (route === 'redirect') {
+          router.redirect('/final');
+          next();
+        } else {
+          next();
+        }
+      },
+      ([route]) => routes.push(route)
+    ]
+  }, browser);
+
+  router.go('/first');
+  router.replace('/updated');
+  resumeFirst();
+  assert.equal(browser.location.pathname, '/updated');
+  assert.deepEqual(routes, ['first']);
+
+  router.go('/redirect');
+  assert.equal(browser.location.pathname, '/final');
+  assert.deepEqual(routes, ['first', 'final']);
+});

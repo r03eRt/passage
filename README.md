@@ -4,6 +4,7 @@
   <a href="#how-it-works">Navigation flow</a> ·
   <a href="#quick-start">Quick start</a> ·
   <a href="#reference">API reference</a> ·
+  <a href="#migration">Migration</a> ·
   <a href="examples/index.html">Example</a>
 </p>
 
@@ -120,6 +121,18 @@ External links, downloads, links with a `target`, and in-page anchor links
 keep their default browser behavior. Passage uses the History API. To support
 opening or reloading an internal route directly, configure your server to
 serve the application entry page for those paths.
+
+## Migration
+
+To switch an existing application that uses a chain of `(segments, next)`
+controllers, change the router import to `import Passage from "passage"` and
+instantiate `new Passage(options)`. Keep the controller functions and their
+order, and call `init()` when the initial view is ready to render.
+
+Check the initial URL, internal links, and browser back and forward in your
+application. Use `redirect()` to replace the current entry and render its
+route, or `replace()` to update the URL while keeping the current view.
+The package entry point is an ES module for modern browsers and bundlers.
 
 ## Development
 

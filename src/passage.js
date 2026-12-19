@@ -1,10 +1,10 @@
-function normalizePath(path) {
-  return '/' + path.replace(/^\/+|\/+$/g, '');
-}
+import { linkDestination } from './browser-links.js';
+import { runControllers } from './controller-chain.js';
+import { normalizePath, readRoute, resolveRoute } from './routes.js';
 
 export default class Passage {
   #window;
-  #dispatchId = 0;
+  #activeChain;
   #disposed = false;
 
   constructor({
@@ -41,112 +41,70 @@ export default class Passage {
   }
 
   go(path) {
-    this.#navigate(path, 'pushState', true);
+    this.#transition(path, { append: true, run: true });
   }
 
   redirect(path) {
-    this.#navigate(path, 'replaceState', true);
+    this.#transition(path, { append: false, run: true });
   }
 
   replace(path) {
-    this.#navigate(path, 'replaceState', false);
+    this.#transition(path, { append: false, run: false });
   }
 
   title(text = '') {
-    if (!this.#disposed && typeof text === 'string') {
-      this.#window.document.title = [this.titleBase, this.titleSeparator, text]
-        .filter(Boolean)
-        .join(' ');
-    }
+    if (this.#disposed || typeof text !== 'string') return;
+    const parts = [this.titleBase, this.titleSeparator, text];
+    this.#window.document.title = parts.filter(Boolean).join(' ');
   }
 
   destroy() {
     this.#disposed = true;
-    this.#dispatchId++;
+    this.#activeChain?.abort();
     this.#window.removeEventListener('popstate', this.#onPopState);
     this.#window.document.removeEventListener('click', this.#onClick);
   }
 
-  #canNavigate() {
+  get #canNavigate() {
     return !this.#disposed && this.allowNavigation !== false;
   }
 
-  #relativePath(pathname) {
-    const base = normalizePath(this.base);
-    if (base === '/') return pathname;
-    if (pathname === base) return '/';
-    if (pathname.startsWith(base + '/')) return pathname.slice(base.length);
-    return null;
-  }
-
-  #navigate(path, historyMethod, dispatch) {
-    if (!this.#canNavigate()) return;
-    if (typeof path !== 'string') throw new TypeError('The path must be a string.');
-
+  #transition(path, { append, run }) {
+    if (!this.#canNavigate) return;
     const { history, location } = this.#window;
-    const input = path.trim();
-    const isAbsolute = /^(?:[a-z][a-z\d+.-]*:|\/)/i.test(input);
-    const url = new URL(isAbsolute ? input : '/' + input, location.origin);
-    if (url.origin !== location.origin || url.protocol !== location.protocol) {
-      throw new TypeError('The path must be on the same origin.');
+    const { url, route } = resolveRoute(path, location, normalizePath(this.base));
+
+    if (append) {
+      history.pushState(null, '', url.href);
+    } else {
+      history.replaceState(history.state, '', url.href);
     }
-
-    const pathname = normalizePath(url.pathname);
-    const relative = this.#relativePath(pathname) ?? pathname;
-    const base = normalizePath(this.base);
-    url.pathname = base === '/' ? relative : base + (relative === '/' ? '' : relative);
-
-    const state = historyMethod === 'replaceState' ? history.state : null;
-    history[historyMethod](state, '', url.href);
-    if (dispatch) this.#dispatch(relative);
+    if (run) this.#startChain(route);
   }
 
-  #dispatch(path) {
-    const id = ++this.#dispatchId;
-    const segments = path.slice(1).split('/');
-    const controllers = [...this.controllers];
+  #startChain(route) {
+    this.#activeChain?.abort();
+    const chain = new AbortController();
+    this.#activeChain = chain;
 
-    const run = index => {
-      if (id !== this.#dispatchId || index === controllers.length) return;
-      let advanced = false;
-      controllers[index].call(this.context, segments, () => {
-        if (advanced) return;
-        advanced = true;
-        run(index + 1);
-      });
-    };
-
-    run(0);
+    const segments = route.slice(1).split('/');
+    runControllers(
+      this.controllers,
+      (controller, next) => controller.call(this.context, segments, next),
+      chain.signal
+    );
   }
 
   #onPopState = () => {
-    if (!this.#canNavigate()) return;
-    const relative = this.#relativePath(normalizePath(this.#window.location.pathname));
-    if (relative !== null) this.#dispatch(relative);
+    if (!this.#canNavigate) return;
+    const route = readRoute(this.#window.location, normalizePath(this.base));
+    if (route !== null) this.#startChain(route);
   };
 
   #onClick = event => {
-    if (event.defaultPrevented || event.button !== 0 ||
-        event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-
-    const { document, location } = this.#window;
-    const anchor = event.target?.closest?.('a[href]');
-    if (!anchor || anchor.hasAttribute('download') || anchor.hasAttribute('target') ||
-        anchor.relList?.contains('external') || document.querySelector('base[target]')) return;
-
-    const href = anchor.getAttribute('href');
-    if (href.trim().startsWith('#')) return;
-    let url;
-    try {
-      url = new URL(href, document.baseURI);
-    } catch {
-      return;
-    }
-    if (url.origin !== location.origin || url.protocol !== location.protocol) return;
-    if (url.hash && url.pathname === location.pathname && url.search === location.search) return;
-    if (this.#relativePath(normalizePath(url.pathname)) === null) return;
-
+    const destination = linkDestination(event, this.#window);
+    if (!destination || readRoute(destination, normalizePath(this.base)) === null) return;
     event.preventDefault();
-    this.go(url.href);
+    this.go(destination.href);
   };
 }
